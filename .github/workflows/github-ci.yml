@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
   build:
@@ -23,17 +24,35 @@ jobs:
       uses: actions/cache@v4
       with:
         path: ~/.gradle
-        key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+        key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
         restore-keys: |
           ${{ runner.os }}-gradle-
 
     - name: Checkout code
       uses: actions/checkout@v4
 
+    # sestaveni aplikace + spusteni JUnit testu
     - name: Build with Gradle
       run: |
         chmod +x ./gradlew
         ./gradlew build
+
+    - name: JUnit test summary
+      if: always()
+      run: |
+        echo "## JUnit testy" >> $GITHUB_STEP_SUMMARY
+        for f in app/build/test-results/test/*.xml; do
+          [ -f "$f" ] || continue
+          grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f" \
+            | sed -E 's/<testsuite name="([^"]*)" tests="([0-9]*)" skipped="([0-9]*)" failures="([0-9]*)" errors="([0-9]*)"/- `\1`: \2 testu, \4 selhalo, \5 chyb/' >> $GITHUB_STEP_SUMMARY
+        done
+
+    - name: Save JUnit report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: junit-report
+        path: app/build/reports/tests/test
 
     - name: Save build artifacts
       if: success()
@@ -47,7 +66,7 @@ jobs:
     needs: build
 
     steps:
-    - name: Set up JDK 17 
+    - name: Set up JDK 17
       uses: actions/setup-java@v4
       with:
         java-version: '17'
@@ -63,7 +82,16 @@ jobs:
         path: app/build/libs
 
     - name: Run black box tests
-      run: java -jar NATT.jar -nc https://gitlab.com/ap5vs/test-config/mqtt-client-config/-/raw/main/test-config-8.yaml?ref_type=heads
+      run: |
+        set -o pipefail
+        java -jar NATT.jar -nc https://gitlab.com/ap5vs/test-config/mqtt-client-config/-/raw/main/test-config-8.yaml?ref_type=heads | tee natt.log
+
+    - name: Black box test summary
+      if: always()
+      run: |
+        echo "## Black box testy (NATT)" >> $GITHUB_STEP_SUMMARY
+        grep -E "Test case '.*' (passed|failed)|Final score|Leaving status" natt.log \
+          | sed -E 's/^\[[^]]*\]\[[^]]*\]\[[^]]*\] /- /' >> $GITHUB_STEP_SUMMARY || true
 
     - name: Save test report
       if: always()

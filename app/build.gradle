@@ -17,8 +17,9 @@ repositories {
 }
 
 dependencies {
-    // Use JUnit test framework.
-    // testImplementation libs.junit
+    // Use JUnit 5 test framework.
+    testImplementation libs.junit.jupiter
+    testRuntimeOnly libs.junit.platform.launcher
 
     // This dependency is used by the application.
     implementation libs.guava
@@ -45,5 +46,9 @@ jar {
 }
 
 test {
-    exclude '**/*'
+    useJUnitPlatform()
+    testLogging {
+        events "passed", "skipped", "failed"
+        exceptionFormat "full"
+    }
 }

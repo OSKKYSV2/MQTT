@@ -3,3 +3,14 @@
 
 # Ignore Gradle build output directory
 build
+
+# IDE output
+bin
+.idea
+*.iml
+.DS_Store
+
+# NATT runtime files
+test_report.html
+natt-logs
+pid-list.txt

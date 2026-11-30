@@ -14,8 +14,12 @@ build_application:
     - chmod +x ./gradlew
     - ./gradlew build
   artifacts:
+    when: always
     paths:
       - app/build/libs/*.jar
+      - app/build/reports/tests/test
+    reports:
+      junit: app/build/test-results/test/*.xml
   allow_failure: false
 
 black_box_testing:
